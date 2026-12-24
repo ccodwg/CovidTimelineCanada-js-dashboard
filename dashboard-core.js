@@ -209,7 +209,7 @@ export function metricModeLabel(metric, mode, cadence = 'daily') {
 
 export function allowsNegative(metric, mode) {
     const profile = metricProfile(metric);
-    return mode === 'interval' && ['stock', 'coverage'].includes(profile.family);
+    return mode === 'interval' && ['flow', 'stock', 'coverage'].includes(profile.family);
 }
 
 export function sanitizeValue(rawValue, metric, mode) {
@@ -240,10 +240,12 @@ export function buildSeries(rows, metric, mode, cadence = 'daily') {
         missing: 0,
         nonFinite: 0,
         negative: 0,
+        corrections: 0,
         outOfRange: 0,
         invalidDate: 0
     };
 
+    const countCorrections = mode === 'interval' && metricProfile(metric).family === 'flow';
     for (const row of rows) {
         if (!isDateString(row.date)) {
             diagnostics.invalidDate += 1;
@@ -252,6 +254,9 @@ export function buildSeries(rows, metric, mode, cadence = 'daily') {
         const level = sanitizeValueWithReason(row.value, metric, 'level');
         const interval = sanitizeValueWithReason(row.value_daily, metric, 'interval');
         const selected = mode === 'level' ? level : interval;
+        if (countCorrections && selected.value < 0) {
+            diagnostics.corrections += 1;
+        }
         if (selected.reason) {
             const key = selected.reason === 'non-finite'
                 ? 'nonFinite'

@@ -460,6 +460,8 @@ function makeChartOption(results, completenessDate) {
         },
         xAxis: {
             type: 'time',
+            axisLine: {onZero: true, lineStyle: {color: '#adb5bd'}},
+            axisLabel: {color: '#495057'},
             boundaryGap: state.mode === 'interval' ? ['1%', '1%'] : false
         },
         yAxis: {
@@ -487,11 +489,15 @@ function makeChartOption(results, completenessDate) {
 }
 
 function makeBarSeries(name, points, color) {
+    const isFlow = metricProfile(state.metric).family === 'flow';
     return {
         name,
         type: 'bar',
         data: chartPoints(points),
-        itemStyle: {color, opacity: 0.45},
+        itemStyle: {
+            color: params => isFlow && params.value[1] < 0 ? '#e66100' : color,
+            opacity: 0.45
+        },
         emphasis: {focus: 'series'},
         connectNulls: false
     };
@@ -528,14 +534,14 @@ function renderReportingStatus(results, completenessDate) {
                 .sort()
                 .at(-1);
             item.append(document.createTextNode(`${geographyLabel(result.geography)}: last observation ${lastDate}.`));
-            const omitted = result.diagnostics.negative;
-            const invalid = result.diagnostics.missing + result.diagnostics.nonFinite + result.diagnostics.outOfRange;
-            if (omitted || invalid) {
+            const {corrections, negative} = result.diagnostics;
+            const invalid = negative + result.diagnostics.missing + result.diagnostics.nonFinite + result.diagnostics.outOfRange;
+            if (corrections || invalid) {
                 const detail = document.createElement('span');
                 detail.className = 'small d-block';
                 const messages = [];
-                if (omitted) {
-                    messages.push(`${omitted} negative correction${omitted === 1 ? '' : 's'} shown as gaps`);
+                if (corrections) {
+                    messages.push(`${corrections} negative daily count${corrections === 1 ? ' included as a reporting correction' : 's included as reporting corrections'}`);
                 }
                 if (invalid) {
                     messages.push(`${invalid} missing or invalid observation${invalid === 1 ? '' : 's'} shown as gaps`);

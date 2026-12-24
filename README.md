@@ -6,6 +6,8 @@ Try the published dashboard at <https://ccodwg.github.io/CovidTimelineCanada-js-
 
 The dashboard supports Canada, province/territory and health-region series; comparisons between multiple geographies; daily and weekly views; and metadata-driven data notes. The upstream dataset is historical and ends on December 31, 2023, although individual series may end earlier.
 
+Negative daily counts are treated as reporting corrections. They contribute to seven-day averages and weekly sums. Orange bars indicate negative net counts. Declines in occupancy and coverage are ordinary changes and keep the usual series colour.
+
 ## Weekly values
 
 Weeks run from Monday through Sunday and are labelled by the ending Sunday.

@@ -16,6 +16,7 @@ import {
     metricProfile,
     parseGeographyKey,
     rollingAverage,
+    rollingAveragePoints,
     sanitizeValue,
     weekEndingSunday
 } from '../dashboard-core.js';
@@ -72,13 +73,13 @@ test('sanitization rejects missing/non-finite and inappropriate negative values'
     assert.equal(sanitizeValue('', 'cases', 'interval'), null);
     assert.equal(sanitizeValue('NaN', 'cases', 'interval'), null);
     assert.equal(sanitizeValue(Infinity, 'cases', 'interval'), null);
-    assert.equal(sanitizeValue(-2, 'hosp_admissions', 'interval'), null);
+    assert.equal(sanitizeValue(-2, 'hosp_admissions', 'interval'), -2);
     assert.equal(sanitizeValue(-2, 'hospitalizations', 'interval'), -2);
     assert.equal(sanitizeValue(-0.1, 'vaccine_coverage_dose_1', 'interval'), -0.1);
     assert.equal(sanitizeValue(-1, 'hospitalizations', 'level'), null);
     assert.equal(sanitizeValue(101, 'vaccine_coverage_dose_1', 'level'), null);
     assert.equal(allowsNegative('icu', 'interval'), true);
-    assert.equal(allowsNegative('vaccine_administration_total_doses', 'interval'), false);
+    assert.equal(allowsNegative('vaccine_administration_total_doses', 'interval'), true);
 });
 
 test('rolling averages keep missing observations as gaps rather than zero', () => {
@@ -99,16 +100,30 @@ test('series building filters invalid observations before transformation', () =>
 
     assert.deepEqual(result.points, [
         {date: '2023-01-01', value: 10},
-        {date: '2023-01-02', value: null},
+        {date: '2023-01-02', value: -1},
         {date: '2023-01-03', value: null}
     ]);
     assert.deepEqual(result.diagnostics, {
         missing: 1,
         nonFinite: 0,
-        negative: 1,
+        negative: 0,
+        corrections: 1,
         outOfRange: 0,
         invalidDate: 1
     });
+});
+
+test('signed corrections contribute to rolling averages and weekly totals', () => {
+    const rows = [2, 1, -4, 1, 1, 2, 4].map((value_daily, i) => ({
+        date: `2023-01-0${i + 2}`, value_daily
+    }));
+    const daily = buildSeries(rows, 'deaths', 'interval');
+    assert.equal(rollingAveragePoints(daily.points).at(-1).value, 1);
+    const weekly = buildSeries(rows, 'deaths', 'interval', 'weekly');
+    assert.deepEqual(weekly.points, [{date: '2023-01-08', value: 7}]);
+    assert.equal(weekly.diagnostics.corrections, 1);
+    assert.equal(buildSeries(rows, 'icu', 'interval').diagnostics.corrections, 0);
+    assert.equal(sanitizeValue(-1, 'deaths', 'level'), null);
 });
 
 test('weeks end on Sunday and flow quantities sum within the week', () => {
